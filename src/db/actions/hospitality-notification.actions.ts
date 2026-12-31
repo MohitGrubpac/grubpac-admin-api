@@ -7,7 +7,7 @@ import {
 	buildHospitalityMemoKey,
 	hospitalityRequestMemo,
 } from "@/modules/hospitality/utils/hospitality-request-memo";
-import { hospitalityPrefixStringFilter } from "@/modules/hospitality/utils/hospitality-search";
+import { hospitalityContainsStringFilter } from "@/modules/hospitality/utils/hospitality-search";
 
 /** Max distinct box ids resolved from floor filter — matches notification validator cap. */
 const MAX_FLOOR_SCOPE_BOX_IDS = 500;
@@ -55,7 +55,7 @@ export interface HospitalityNotificationsResult {
 /** Cap dropdown option lists so a single tenant cannot dump unbounded rows into the portal. */
 const DROPDOWN_OPTION_LIMIT = 500;
 
-const buildListWhere = (params: {
+export const buildListWhere = (params: {
 	client_id: string;
 	vertical_id?: string;
 	types?: notification_type[];
@@ -77,13 +77,13 @@ const buildListWhere = (params: {
 	};
 
 	if (trimmedSearch) {
-		const prefix = hospitalityPrefixStringFilter(trimmedSearch);
-		if (prefix) {
+		const searchFilter = hospitalityContainsStringFilter(trimmedSearch);
+		if (searchFilter) {
 			where.OR = [
-				{ title: prefix },
-				{ description: prefix },
-				{ box_name: prefix },
-				{ restaurant_name: prefix },
+				{ title: searchFilter },
+				{ description: searchFilter },
+				{ box_name: searchFilter },
+				{ restaurant_name: searchFilter },
 			];
 		}
 	}

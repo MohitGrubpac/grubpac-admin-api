@@ -41,6 +41,7 @@ export const searchSupportQuestionsHandler = createHandlers(
 			publishing_status: "published",
 			pageSize: limit ?? SEARCH_PAGE_SIZE,
 			category_id,
+			insensitiveSearch: true,
 		});
 
 		const mappedFaqs: ResponseData["faqs"] = [];

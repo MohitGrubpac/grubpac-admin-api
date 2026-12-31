@@ -6,12 +6,13 @@ import { reassignBoxesToFloor } from "@/db/actions/hospitality/box.actions.ts";
 import { prisma } from "@/db";
 import { loggerService } from "@/services/system-log.ts";
 import { fetchHospitalityBoxLogSubjects } from "hospitality/utils/hospitality-log-display.ts";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 export const reassignGrubpacHandler = createHandlers(
 	hospitalityAuthGuard(),
 	reassignBoxesRequestBodyValidator,
 	async (context) => {
-		const { client_id, user_id, user, type } = context.var;
+		const { client_id, vertical_id, user_id, user, type } = context.var;
 		const { box_ids, destination_floor_id, room } = context.req.valid("json");
 
 		const existingAssignments = await prisma.vertical_hospitality_floor_box.findMany({
@@ -44,6 +45,16 @@ export const reassignGrubpacHandler = createHandlers(
 			room,
 			client_id,
 		});
+
+		for (const boxId of box_ids) {
+			publishHospitalityEvent({
+				type: "box.updated",
+				client_id,
+				vertical_id,
+				entity_id: boxId,
+				changed_fields: ["floor_id", "room"],
+			});
+		}
 
 		const userObj = user as { name?: string; first_name?: string; last_name?: string };
 		const actorName =

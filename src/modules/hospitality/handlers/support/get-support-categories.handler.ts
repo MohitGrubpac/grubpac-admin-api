@@ -34,6 +34,7 @@ export const getSupportCategoriesHandler = createHandlers(
 			pageSize: limit,
 			questionType: "published",
 			state: "active",
+			insensitiveSearch: true,
 		});
 
 		const enrichedCategories = await enrichFaqCategoriesResponse(categoriesResponse.faq_categories as any);

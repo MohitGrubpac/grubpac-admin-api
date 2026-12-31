@@ -1,6 +1,7 @@
 import { prisma } from "@/db";
 import { type faq_category, type Prisma } from "@/db/types";
 import { APIError } from "@/types/error";
+import { insensitiveContains, normalizeSearchQuery } from "@/utils/prisma-search";
 
 
 export const normalizeName = (name: string): string => {
@@ -241,12 +242,79 @@ interface GetFaqCategoryArgs {
 	ids?: string[];
 	pageSize?: number;
 	pageNumber?: number;
+	insensitiveSearch?: boolean;
 }
 
 interface GetFaqCategoriesResponse {
 	faq_categories: faq_category[];
 	count: number;
 }
+
+export const buildFaqCategorySearchOr = (
+	query?: string,
+	options?: { insensitiveSearch?: boolean; includeQuestions?: boolean },
+): Prisma.faq_categoryWhereInput[] | undefined => {
+	const { insensitiveSearch, includeQuestions } = options ?? {};
+
+	if (insensitiveSearch) {
+		const normalized = normalizeSearchQuery(query);
+		if (!normalized) {
+			return undefined;
+		}
+		const filter = insensitiveContains(normalized);
+		return [
+			{ name: filter },
+			{ description: filter },
+			...(includeQuestions
+				? [
+						{ questions: { some: { question: { question: filter } } } },
+						{ questions: { some: { question: { answer: filter } } } },
+					]
+				: []),
+		];
+	}
+
+	return query && query.trim()
+		? [
+				{
+					name: {
+						contains: query,
+					},
+				},
+				{
+					description: {
+						contains: query,
+					},
+				},
+				includeQuestions
+					? {
+							questions: {
+								some: {
+									question: {
+										question: {
+											contains: query,
+										},
+									},
+								},
+							},
+						}
+					: {},
+				includeQuestions
+					? {
+							questions: {
+								some: {
+									question: {
+										answer: {
+											contains: query,
+										},
+									},
+								},
+							},
+						}
+					: {},
+			]
+		: undefined;
+};
 
 export const getFaqCategory = async (
 	args: GetFaqCategoryArgs,
@@ -270,46 +338,10 @@ export const getFaqCategory = async (
 					in: ids,
 				}
 				: undefined,
-			OR: query
-				? [
-					{
-						name: {
-							contains: query,
-						},
-					},
-					{
-						description: {
-							contains: query,
-						},
-					},
-					includeQuestions
-						? {
-							questions: {
-								some: {
-									question: {
-										question: {
-											contains: query,
-										},
-									},
-								},
-							},
-						}
-						: {},
-					includeQuestions
-						? {
-							questions: {
-								some: {
-									question: {
-										answer: {
-											contains: query,
-										},
-									},
-								},
-							},
-						}
-						: {},
-				]
-				: undefined,
+			OR: buildFaqCategorySearchOr(query, {
+				insensitiveSearch: args.insensitiveSearch,
+				includeQuestions,
+			}),
 			status: state,
 			vertical_id,
 		},

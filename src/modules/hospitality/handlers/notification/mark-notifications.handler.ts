@@ -6,6 +6,7 @@ import type { APIResponse } from "@/types/api";
 import {
 	hospitalityRequestMemo,
 } from "@/modules/hospitality/utils/hospitality-request-memo";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 interface ResponseData {
 	updated_count: number;
@@ -25,6 +26,22 @@ export const markNotificationsHandler = createHandlers(
 			is_read,
 			is_dismissed,
 		});
+
+		if (updated_count > 0) {
+			const changedFields = [
+				...(is_read !== undefined ? ["is_read"] : []),
+				...(is_dismissed !== undefined ? ["is_dismissed"] : []),
+			];
+			for (const id of ids) {
+				publishHospitalityEvent({
+					type: "notification.updated",
+					client_id,
+					vertical_id,
+					entity_id: id,
+					changed_fields: changedFields,
+				});
+			}
+		}
 
 		if (updated_count > 0 && (is_read || is_dismissed)) {
 			hospitalityRequestMemo.invalidatePrefix(

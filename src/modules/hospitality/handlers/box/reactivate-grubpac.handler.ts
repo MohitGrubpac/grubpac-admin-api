@@ -9,6 +9,7 @@ import {
 import type { APIResponse } from "@/types/api";
 import { resolveMessageTemplate } from "@/utils/message";
 import { fetchHospitalityBoxLogSubjects } from "hospitality/utils/hospitality-log-display.ts";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 export const reactivateGrubpacHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
@@ -32,7 +33,17 @@ export const reactivateGrubpacHandler = createHandlers(
 					client_id,
 					state: "active",
 					reassign,
-				});
+						});
+
+		for (const id of result.updated_ids ?? []) {
+			publishHospitalityEvent({
+				type: "box.updated",
+				client_id,
+				vertical_id,
+				entity_id: id,
+				changed_fields: ["status"],
+			});
+		}
 
 		const updatedCount = result.updated_count;
 		const alreadyCount = result.already_in_state_count;

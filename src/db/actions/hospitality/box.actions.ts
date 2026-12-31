@@ -160,7 +160,7 @@ const resolveListPage = (page?: number) => (page && page > 0 ? page : 1);
 const resolveListLimit = (limit?: number) =>
 	limit && limit > 0 ? Math.min(limit, 100) : DEFAULT_LIST_LIMIT;
 
-const buildHospitalityBoxWhere = (
+export const buildHospitalityBoxWhere = (
 	args: GetHospitalityBoxesArgs,
 ): Prisma.boxWhereInput => {
 	const {
@@ -731,6 +731,7 @@ export const toggleSuspendHospitalityBoxes = async (
 
 	return {
 		updated_count: toUpdate.length,
+		updated_ids: toUpdate.map((box) => box.id),
 		already_in_state_count: alreadyInState.length,
 		not_found_count: args.ids.length - boxes.length,
 	};
@@ -803,6 +804,7 @@ export const bulkReactivateHospitalityBoxesByFilter = async (
 	});
 
 	let updated_count = 0;
+	const updated_ids: string[] = [];
 	let cursor: string | undefined;
 
 	while (true) {
@@ -840,6 +842,7 @@ export const bulkReactivateHospitalityBoxesByFilter = async (
 		});
 
 		updated_count += ids.length;
+		updated_ids.push(...ids);
 		cursor = batch[batch.length - 1]!.id;
 
 		if (batch.length < BULK_REACTIVATE_BATCH_SIZE) {
@@ -849,6 +852,7 @@ export const bulkReactivateHospitalityBoxesByFilter = async (
 
 	return {
 		updated_count,
+		updated_ids,
 		already_in_state_count: 0,
 	};
 };

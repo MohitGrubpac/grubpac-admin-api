@@ -5,6 +5,7 @@ import { suspendFloors } from "@/db/actions/floor.actions";
 import type { APIResponse } from "@/types/api";
 import { loggerService } from "@/services/system-log.ts";
 import { prisma } from "@/db";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 interface ResponseData {
 	suspended_count: number;
@@ -14,7 +15,7 @@ export const suspendFloorsHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	suspendFloorsRequestBodyValidator,
 	async (context) => {
-		const { client_id } = context.var;
+		const { client_id, vertical_id } = context.var;
 		const { ids, resource_status, destination_floor_id } = context.req.valid("json");
 
 		const { user_id, user, type } = context.var;
@@ -31,9 +32,19 @@ export const suspendFloorsHandler = createHandlers(
 			resource_status,
 			destination_floor_id:
 				destination_floor_id === "" || destination_floor_id === null || destination_floor_id === undefined
-					? null
-					: destination_floor_id,
+						? null
+						: destination_floor_id,
 		});
+
+		for (const floor of floorsToSuspend) {
+			publishHospitalityEvent({
+				type: "floor.updated",
+				client_id,
+				vertical_id,
+				entity_id: floor.id,
+				changed_fields: ["status", "boxes"],
+			});
+		}
 
 		// Log each suspension
 		const userObj = user as any;

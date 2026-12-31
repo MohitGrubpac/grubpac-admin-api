@@ -34,6 +34,7 @@ export const getSupportQuestionsHandler = createHandlers(
 			category_id,
 			pageNumber: page,
 			pageSize: limit,
+			insensitiveSearch: true,
 		});
 
 		return context.json<APIResponse<ResponseData>>(

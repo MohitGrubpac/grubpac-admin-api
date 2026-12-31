@@ -5,6 +5,7 @@ import { createFloor } from "@/db/actions/floor.actions";
 import type { APIResponse } from "@/types/api";
 import { loggerService } from "@/services/system-log.ts";
 import { resolveMessageTemplate } from "@/utils/message";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 interface ResponseData {
 	floor: any;
@@ -14,13 +15,21 @@ export const createFloorHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	createFloorRequestBodyValidator,
 	async (context) => {
-		const { client_id } = context.var;
+		const { client_id, vertical_id } = context.var;
 		const { name, status } = context.req.valid("json");
 
 		const floor = await createFloor({
 			name,
 			client_id,
 			status,
+		});
+
+		publishHospitalityEvent({
+			type: "floor.created",
+			client_id,
+			vertical_id,
+			entity_id: floor.id,
+			changed_fields: ["name", "status"],
 		});
 
 		const { user_id, user, type: userType } = context.var;

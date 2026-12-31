@@ -76,6 +76,7 @@ import { hospitalityRequestIdMiddleware } from "hospitality/middlewares/hospital
 import { hospitalityStructuredLoggingMiddleware } from "hospitality/middlewares/hospitality-structured-logging";
 import { hospitalityIdempotencyMiddleware } from "hospitality/middlewares/hospitality-idempotency";
 import { getHospitalityMetricsHandler } from "hospitality/handlers/health/get-metrics.handler";
+import { streamHospitalityEventsHandler } from "hospitality/handlers/events";
 
 export const hospitalityRouter = new Hono();
 
@@ -93,6 +94,9 @@ hospitalityRouter.get("/metrics", ...getHospitalityMetricsHandler);
 
 /* Dashboard Router */
 hospitalityRouter.get("/dashboard", ...getDashboardHandler);
+
+/* Realtime Router (SSE refresh hints) */
+hospitalityRouter.get("/events", ...streamHospitalityEventsHandler);
 
 /* Auth Router */
 hospitalityRouter.post("/auth/login", hospitalityAuthRateLimits.login, ...loginHandler);

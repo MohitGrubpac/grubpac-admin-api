@@ -13,6 +13,7 @@ import {
 	type SettingsChangedAuditPayload,
 } from "hospitality/utils/settings-changed-display.ts";
 import { ulid } from "ulid";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 function buildHospitalityActionLogSpecs(body: {
 	power_status?: string;
@@ -96,7 +97,7 @@ export const actionGrubpacHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	actionGrubpacRequestBodyValidator,
 	async (context) => {
-		const { client_id, user_id, user, type } = context.var;
+		const { client_id, vertical_id, user_id, user, type } = context.var;
 		const {
 			ids,
 			status,
@@ -149,6 +150,40 @@ export const actionGrubpacHandler = createHandlers(
 			port_small_status,
 			port_big_status,
 		});
+
+		const changedFields = Object.entries({
+			status,
+			power_status,
+			ioniser_status,
+			dual_zone_status,
+			zone1_temp,
+			zone2_temp,
+			camera_status,
+			advert_screen_status,
+			assign_floor_id,
+			room,
+		})
+			.filter(([, value]) => value !== undefined)
+			.map(([key]) => key);
+
+		if (changedFields.length > 0) {
+			for (const id of ids) {
+				publishHospitalityEvent({
+					type: "box.updated",
+					client_id,
+					vertical_id,
+					entity_id: id,
+					changed_fields: changedFields,
+				});
+				publishHospitalityEvent({
+					type: "notification.created",
+					client_id,
+					vertical_id,
+					entity_id: id,
+					changed_fields: changedFields,
+				});
+			}
+		}
 
 		const userObj = user as any;
 		const actorName =

@@ -5,6 +5,7 @@ import { reactivateFloors } from "@/db/actions/floor.actions";
 import type { APIResponse } from "@/types/api";
 import { loggerService } from "@/services/system-log.ts";
 import { prisma } from "@/db";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 interface ResponseData {
 	reactivated_count: number;
@@ -14,7 +15,7 @@ export const reactivateFloorsHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	reactivateFloorsRequestBodyValidator,
 	async (context) => {
-		const { client_id } = context.var;
+		const { client_id, vertical_id } = context.var;
 		const { ids, reactivate_boxes } = context.req.valid("json");
 
 		const { user_id, user, type } = context.var;
@@ -30,6 +31,16 @@ export const reactivateFloorsHandler = createHandlers(
 			client_id,
 			reactivate_boxes: !!reactivate_boxes,
 		});
+
+		for (const floor of floorsToReactivate) {
+			publishHospitalityEvent({
+				type: "floor.updated",
+				client_id,
+				vertical_id,
+				entity_id: floor.id,
+				changed_fields: reactivate_boxes ? ["status", "boxes"] : ["status"],
+			});
+		}
 
 		// Log each reactivation
 		const userObj = user as any;

@@ -5,6 +5,7 @@ import { deleteFloors } from "@/db/actions/floor.actions";
 import type { APIResponse } from "@/types/api";
 import { loggerService } from "@/services/system-log.ts";
 import { prisma } from "@/db";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 interface ResponseData {
 	deleted_count: number;
@@ -14,7 +15,7 @@ export const deleteFloorsHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	deleteFloorsRequestBodyValidator,
 	async (context) => {
-		const { client_id } = context.var;
+		const { client_id, vertical_id } = context.var;
 		const { ids, destination_floor_id } = context.req.valid("json");
 
 		const { user_id, user, type } = context.var;
@@ -33,6 +34,16 @@ export const deleteFloorsHandler = createHandlers(
 					? null
 					: destination_floor_id,
 		});
+
+		for (const floor of floorsToDelete) {
+			publishHospitalityEvent({
+				type: "floor.deleted",
+				client_id,
+				vertical_id,
+				entity_id: floor.id,
+				changed_fields: ["boxes"],
+			});
+		}
 
 		// Log each deletion
 		const userObj = user as any;

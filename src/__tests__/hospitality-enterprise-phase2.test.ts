@@ -217,24 +217,36 @@ describe("Hospitality Phase 2 — mail queue utility", () => {
 	});
 });
 
-describe("Hospitality Phase 2 — prefix search utility", () => {
-	test("buildHospitalityBoxSearchOr uses startsWith filters", async () => {
-		const { buildHospitalityBoxSearchOr, HOSPITALITY_SEARCH_QUERY_MAX } = await import(
-			"@/modules/hospitality/utils/hospitality-search.ts"
-		);
-		const orClause = buildHospitalityBoxSearchOr("GP-12");
-		expect(orClause).toEqual([
-			{ name: { startsWith: "GP-12" } },
-			{ box_display_id: { startsWith: "GP-12" } },
-			{ hospitality_floor_boxes: { some: { room: { startsWith: "GP-12" } } } },
-		]);
-		expect(HOSPITALITY_SEARCH_QUERY_MAX).toBe(200);
+describe("Hospitality Phase 2 — case-insensitive search utility", () => {
+	const originalDatabaseUrl = process.env.DATABASE_URL;
+
+	test("buildHospitalityBoxSearchOr uses case-insensitive contains filters", async () => {
+		process.env.DATABASE_URL = "postgresql://user:pass@localhost:5432/test";
+		try {
+			const { buildHospitalityBoxSearchOr, HOSPITALITY_SEARCH_QUERY_MAX } = await import(
+				"@/modules/hospitality/utils/hospitality-search.ts"
+			);
+			const orClause = buildHospitalityBoxSearchOr(" GP-12 ");
+			expect(orClause).toEqual([
+				{ name: { contains: "GP-12", mode: "insensitive" } },
+				{ box_display_id: { contains: "GP-12", mode: "insensitive" } },
+				{
+					hospitality_floor_boxes: {
+						some: { room: { contains: "GP-12", mode: "insensitive" } },
+					},
+				},
+			]);
+			expect(HOSPITALITY_SEARCH_QUERY_MAX).toBe(200);
+		} finally {
+			process.env.DATABASE_URL = originalDatabaseUrl;
+		}
 	});
 
-	test("box.actions uses prefix search not contains", async () => {
+	test("box.actions uses the shared search helper without startsWith", async () => {
 		const src = await Bun.file("src/db/actions/hospitality/box.actions.ts").text();
 		expect(src).toContain("buildHospitalityBoxSearchOr");
-		expect(src).not.toMatch(/contains:\s*trimmedQuery/);
+		expect(src).not.toContain("hospitalityPrefixStringFilter");
+		expect(src).not.toMatch(/startsWith:\s*/);
 	});
 });
 

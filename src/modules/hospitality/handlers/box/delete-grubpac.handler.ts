@@ -5,15 +5,26 @@ import { deleteBoxesRequestBodyValidator } from "hospitality/validators/box.vali
 import { deleteHospitalityBoxes } from "@/db/actions/hospitality/box.actions.ts";
 import type { APIResponse } from "@/types/api";
 import { fetchHospitalityBoxLogSubjects } from "hospitality/utils/hospitality-log-display.ts";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 export const deleteGrubpacHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	deleteBoxesRequestBodyValidator,
 	async (context) => {
-		const { client_id, user_id, user, type } = context.var;
+		const { client_id, vertical_id, user_id, user, type } = context.var;
 		const { ids } = context.req.valid("json");
 
 		await deleteHospitalityBoxes({ ids, client_id });
+
+		for (const id of ids) {
+			publishHospitalityEvent({
+				type: "box.deleted",
+				client_id,
+				vertical_id,
+				entity_id: id,
+				changed_fields: [],
+			});
+		}
 
 		const userObj = user as any;
 		const actorName =

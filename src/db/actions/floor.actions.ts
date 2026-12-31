@@ -4,7 +4,7 @@ import type { Prisma } from "../types";
 import { Prisma as PrismaClient } from "@/db/prisma";
 import { PAGE_SIZE } from "@/configs/constants";
 import { MAX_PAGE_SIZE } from "@/validators/pagination";
-import { hospitalityPrefixStringFilter } from "@/modules/hospitality/utils/hospitality-search";
+import { hospitalityContainsStringFilter } from "@/modules/hospitality/utils/hospitality-search";
 
 /** Preview cap per floor when include_boxes=true — full inventory uses floor resources API. */
 const FLOOR_LIST_BOXES_PREVIEW_LIMIT = 200;
@@ -161,6 +161,17 @@ export const mapHospitalityFloorListItem = (
 	return item;
 };
 
+/** Pure where builder for Hospitality floor list/search (case-insensitive substring name). */
+export const buildHospitalityFloorSearchWhere = (args: {
+	client_id: string;
+	query?: string;
+	status?: "active" | "suspended" | "all";
+}): Prisma.vertical_hospitality_floorWhereInput => ({
+	client_id: args.client_id,
+	status: args.status === "all" ? undefined : (args.status || { not: "suspended" }),
+	name: hospitalityContainsStringFilter(args.query),
+});
+
 interface GetFloorsArgs {
 	query?: string;
 	status?: "active" | "suspended" | "all";
@@ -189,11 +200,7 @@ export const getFloors = async (args: GetFloorsArgs) => {
 	const safePageNumber = Math.max(page_number ?? 1, 1);
 
 	const floorsQuery: Prisma.vertical_hospitality_floorFindManyArgs = {
-		where: {
-			client_id,
-			status: status === "all" ? undefined : (status || { not: "suspended" }),
-			name: hospitalityPrefixStringFilter(query),
-		},
+		where: buildHospitalityFloorSearchWhere({ client_id, query, status }),
 		include: {
 			_count: {
 				select: {
@@ -547,14 +554,11 @@ export const searchHospitalityFloors = async (args: SearchHospitalityFloorsArgs)
 	const { query, client_id, limit = 50, status = "all" } = args;
 
 	return prisma.vertical_hospitality_floor.findMany({
-		where: {
+		where: buildHospitalityFloorSearchWhere({
 			client_id,
-			status:
-				status === "all"
-					? undefined
-					: (status as "active" | "suspended"),
-			name: hospitalityPrefixStringFilter(query),
-		},
+			query,
+			status: status as "active" | "suspended" | "all",
+		}),
 		select: {
 			id: true,
 			name: true,

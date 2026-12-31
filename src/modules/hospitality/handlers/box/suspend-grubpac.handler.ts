@@ -6,12 +6,13 @@ import { toggleSuspendHospitalityBoxes } from "@/db/actions/hospitality/box.acti
 import type { APIResponse } from "@/types/api";
 import { resolveMessageTemplate } from "@/utils/message";
 import { fetchHospitalityBoxLogSubjects } from "hospitality/utils/hospitality-log-display.ts";
+import { publishHospitalityEvent } from "hospitality/utils/hospitality-events";
 
 export const suspendGrubpacHandler = createHandlers(
 	hospitalityAuthGuard(["admin"]),
 	suspendBoxesRequestBodyValidator,
 	async (context) => {
-		const { client_id, user_id, user, type } = context.var;
+		const { client_id, vertical_id, user_id, user, type } = context.var;
 		const { ids } = context.req.valid("json");
 
 		const result = await toggleSuspendHospitalityBoxes({
@@ -19,6 +20,16 @@ export const suspendGrubpacHandler = createHandlers(
 			client_id,
 			state: "suspended",
 		});
+
+		for (const id of result.updated_ids) {
+			publishHospitalityEvent({
+				type: "box.updated",
+				client_id,
+				vertical_id,
+				entity_id: id,
+				changed_fields: ["status"],
+			});
+		}
 
 		const updatedCount = result.updated_count;
 		const alreadyCount = result.already_in_state_count;

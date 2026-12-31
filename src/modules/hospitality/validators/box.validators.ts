@@ -2,6 +2,39 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { validatorErrorHandler } from "@/utils/zod.ts";
 import { listPaginationFields, searchLimitField } from "@/validators/pagination";
+import {
+	HOSPITALITY_TEMP_MAX,
+	HOSPITALITY_TEMP_MIN,
+} from "hospitality/configs/hospitality-box-limits";
+
+const parseHospitalityTemperature = (value: unknown): number => {
+	if (typeof value === "number") {
+		return Number.isFinite(value) ? value : Number.NaN;
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (!trimmed) {
+			return Number.NaN;
+		}
+		const parsed = Number(trimmed);
+		return Number.isFinite(parsed) ? parsed : Number.NaN;
+	}
+	return Number.NaN;
+};
+
+/**
+ * Hospitality target-temperature write field.
+ * Rejects empty strings, null, booleans, arrays, objects, NaN, and Infinity
+ * instead of coercing them to 0. Numeric strings are converted deliberately.
+ */
+const optionalHospitalityTemperatureField = z.preprocess(
+	(value) => (value === undefined ? undefined : parseHospitalityTemperature(value)),
+	z
+		.number({ error: "Temperature must be a valid number" })
+		.min(HOSPITALITY_TEMP_MIN, `Temperature must be at least ${HOSPITALITY_TEMP_MIN}`)
+		.max(HOSPITALITY_TEMP_MAX, `Temperature must be at most ${HOSPITALITY_TEMP_MAX}`)
+		.optional(),
+);
 
 const assignedFilter = z.enum(["on", "off"]).optional();
 
@@ -142,7 +175,7 @@ export const updateGrubpacRequestBodyValidator = zValidator(
 		id: z.string().ulid("Please provide a valid box id"),
 		name: z.string().max(100, "Name cannot exceed 100 characters").optional(),
 		box_id: z.string().max(50, "Box ID cannot exceed 50 characters").optional(),
-		ext_temp: z.coerce.number().optional(),
+		ext_temp: optionalHospitalityTemperatureField,
 	}).strict(),
 	(r) => {
 		if (!r.success) validatorErrorHandler(r.error);
@@ -157,9 +190,9 @@ export const actionGrubpacRequestBodyValidator = zValidator(
 		power_status: z.string().optional(),
 		ioniser_status: z.string().optional(),
 		dual_zone_status: z.string().optional(),
-		zone1_temp: z.coerce.number().optional(),
-		zone2_temp: z.coerce.number().optional(),
-		ext_temp: z.coerce.number().optional(),
+		zone1_temp: optionalHospitalityTemperatureField,
+		zone2_temp: optionalHospitalityTemperatureField,
+		ext_temp: optionalHospitalityTemperatureField,
 		assign_floor_id: z.string().ulid().optional().nullable(),
 		room: z.string().trim().max(80).optional().nullable(),
 		adas_status: z.string().optional(),

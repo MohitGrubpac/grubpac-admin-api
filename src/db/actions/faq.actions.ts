@@ -1,6 +1,7 @@
 import { prisma } from "@/db";
 import { type faq_question, type Prisma } from "@/db/types";
 import { APIError } from "@/types/error";
+import { insensitiveContains, normalizeSearchQuery } from "@/utils/prisma-search";
 
 interface CreateFaqQuestionArgs {
 	question: string;
@@ -73,11 +74,61 @@ interface GetFaqQuestionsArgs {
 	ids?: string[];
 	vertical_id?: string;
 	includeCategories?: boolean;
+	insensitiveSearch?: boolean;
 }
 interface GetFaqsResponse {
 	faqs: faq_question[];
 	count: number;
 }
+
+export const buildFaqQuestionSearchOr = (
+	query?: string,
+	insensitiveSearch?: boolean,
+): Prisma.faq_questionWhereInput[] | undefined => {
+	if (insensitiveSearch) {
+		const normalized = normalizeSearchQuery(query);
+		if (!normalized) {
+			return undefined;
+		}
+		const filter = insensitiveContains(normalized);
+		return [
+			{ question: filter },
+			{ answer: filter },
+			{ categories: { some: { category: { name: filter } } } },
+			{ categories: { some: { category: { description: filter } } } },
+		];
+	}
+
+	return query && query.trim()
+		? [
+				{
+					question: query
+						? {
+							contains: query,
+						}
+						: undefined,
+				},
+				{
+					answer: query
+						? {
+							contains: query,
+						}
+						: undefined,
+				},
+				{
+					categories: {
+						some: {
+							category: {
+								name: {
+									contains: query,
+								},
+							},
+						},
+					},
+				},
+			]
+		: undefined;
+};
 
 export const getFaqQuestions = async (
 	args: GetFaqQuestionsArgs,
@@ -100,35 +151,7 @@ export const getFaqQuestions = async (
 					in: ids,
 				}
 				: undefined,
-			OR: query
-				? [
-					{
-						question: query
-							? {
-								contains: query,
-							}
-							: undefined,
-					},
-					{
-						answer: query
-							? {
-								contains: query,
-							}
-							: undefined,
-					},
-					{
-						categories: {
-							some: {
-								category: {
-									name: {
-										contains: query,
-									},
-								},
-							},
-						},
-					},
-				]
-				: undefined,
+			OR: buildFaqQuestionSearchOr(query, args.insensitiveSearch),
 			publishing_status:
 				publishing_status === "all" ? undefined : publishing_status,
 			status: state,

@@ -4,6 +4,7 @@ import { PORT } from "@/configs/env";
 import { prisma } from "@/db";
 import mongoose from "mongoose";
 import { errorReporter } from "@/services/error-reporter";
+import { closeAllHospitalityEventStreams } from "@/modules/hospitality/utils/hospitality-events";
 
 // Prevent process crashes from unhandled promise rejections and exceptions.
 // Log the error with full context and let the process continue serving.
@@ -52,6 +53,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 
 	const shutdownWork = async (): Promise<void> => {
 		logger.info("Stopping HTTP server (no new connections; draining in-flight requests)");
+		closeAllHospitalityEventStreams();
 		await bunServer.stop();
 
 		logger.info("Disconnecting MySQL (Prisma)");
